@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>ＳＡＴＹＡＭ</title>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700&display=swap" rel="stylesheet">
+
+  <style>
+    body {
+      font-family: 'Outfit', sans-serif;
+      background: #0d0d0d;
+      color: #ffffff;
+      margin: 0;
+      padding: 16px;
+      font-weight: bold; /* 🔹 All text bold */
+    }
+
+    /* 🔹 Unified color style for all boxes */
+    .header, .card, .info-box, .history-container {
+      background: #101010;
+      border: 1px solid #00ffc8;
+      border-radius: 12px;
+      color: #00ffc8;
+      box-shadow: none;
+      font-weight: bold; /* 🔹 Bold in all boxes */
+    }
+
+    /* 🔹 Title box */
+    .header {
+      font-size: 20px;
+      margin-bottom: 20px;
+      text-align: center;
+      padding: 14px;
+    }
+
+    /* 🔹 Wrapper for prediction area */
+    .card {
+      padding: 14px;
+      margin-bottom: 16px;
+      text-align: center;
+    }
+
+    /* 🔹 Info boxes - same size as History Box */
+    .info-box {
+      width: 90%;
+      margin: 12px auto;
+      padding: 18px;
+      border-radius: 10px;
+      font-size: 18px;
+      text-align: center;
+      height: 80px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* 🔹 History section */
+    .history-container {
+      width: 90%;
+      margin: 20px auto;
+      padding: 18px;
+      text-align: center;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 5px;
+      font-weight: bold; /* 🔹 Bold table text */
+    }
+
+    th, td {
+      padding: 10px;
+      font-size: 14px;
+      text-align: center;
+      border-bottom: 1px solid #333;
+    }
+
+    th {
+      background-color: #111;
+      color: #00ffc8;
+      text-transform: uppercase;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .dot.red { background: red; }
+    .dot.green { background: lime; }
+    .dot.violet { background: violet; }
+
+    .num.red { color: red; font-weight: bold; }
+    .num.green { color: lime; font-weight: bold; }
+    .num.violet { color: violet; font-weight: bold; }
+
+    @media (max-width: 500px) {
+      .header { font-size: 22px; }
+      .info-box, .history-container { font-size: 16px; height: auto; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="header">ＳＡＴＹＡＭ</div>
+
+  <div class="card">
+    <div class="info-box" id="currentPeriod">PERIOD NO  -  LOADING !!!</div>
+    <div class="info-box" id="predictionBox">SHOW PREDICTION  -  LOADING !!!</div>
+    <div class="info-box" id="oppositeBox">OPPONENT NO  -  LOADING !!!</div>
+  </div>
+
+  <div class="history-container">
+    <table>
+      <thead>
+        <tr>
+          <th>Period</th>
+          <th>NumberS</th>
+          <th>BG/SM</th>
+          <th>ColorING</th>
+        </tr>
+      </thead>
+      <tbody id="historyTable">
+        <tr><td colspan="4">WAITING</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    const CURRENT_API = 'https://api.bdg88zf.com/api/webapi/GetGameIssue';
+    const HISTORY_API = 'https://draw.ar-lottery01.com/WinGo/WinGo_1M/GetHistoryIssuePage.json';
+
+    const REQUEST_DATA = {
+      typeId: 1,
+      language: 0,
+      random: "e7fe6c090da2495ab8290dac551ef1ed",
+      signature: "1F390E2B2D8A55D693E57FD905AE73A7",
+      timestamp: 1723726679
+    };
+
+    function getBigSmall(num) {
+      return num >= 5 ? 'BIGGG' : 'SMALL';
+    }
+
+    function getColor(num) {
+      if ([1,3,7,9].includes(num)) return 'Green';
+      if ([2,4,6,8].includes(num)) return 'Red';
+      return 'Violet';
+    }
+
+    function getOppositeNumber(num) {
+      return 9 - num;
+    }
+
+    function getUltaBigSmall(num) {
+      return num >= 5 ? 'SMALL' : 'BIGGG';
+    }
+
+    function aiPrediction(history) {
+      if (history.length < 3) return { result: "Analyzing...", opposite: "--" };
+      const last1 = history[0].number;
+      const last2 = history[1].number;
+      const sum = (last1 + last2) % 10;
+
+      const basePrediction = getUltaBigSmall(sum);
+      const oppositeNum = getOppositeNumber(sum);
+
+      return { result: basePrediction, opposite: oppositeNum };
+    }
+
+    async function fetchData() {
+      try {
+        const periodRes = await fetch(CURRENT_API, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(REQUEST_DATA)
+        });
+        const periodData = await periodRes.json();
+        let period = periodData?.data?.issueNumber || "Unavailable";
+
+        if (typeof period === 'string' && period.length > 5) {
+          period = period.slice(-5);
+        }
+        document.getElementById("currentPeriod").innerText = `PERIOD NO  -  ${period}`;
+
+        const res = await fetch(HISTORY_API + '?ts=' + Date.now());
+        const data = await res.json();
+        const history = data.data.list.slice(0, 10).map(item => {
+          const num = parseInt(item.number);
+          let per = item.issueNumber.toString();
+          if (per.length > 5) per = per.slice(-5);
+          return {
+            period: per,
+            number: num,
+            size: getBigSmall(num),
+            color: getColor(num)
+          };
+        });
+
+        const tbody = document.getElementById("historyTable");
+        tbody.innerHTML = '';
+        history.forEach(item => {
+          const colorClass = item.color.toLowerCase();
+          tbody.innerHTML += `
+            <tr>
+              <td>${item.period}</td>
+              <td class="num ${colorClass}">${item.number}</td>
+              <td>${item.size}</td>
+              <td><span class="dot ${colorClass}"></span></td>
+            </tr>
+          `;
+        });
+
+        const prediction = aiPrediction(history);
+        document.getElementById("predictionBox").innerText = `SHOW PREDICTION  -  ${prediction.result}`;
+        document.getElementById("oppositeBox").innerText = `OPPONENT NO  -  ${prediction.opposite} NO`;
+
+      } catch (error) {
+        document.getElementById("predictionBox").innerText = "WAITING";
+        document.getElementById("oppositeBox").innerText = "--";
+      }
+    }
+
+    setInterval(fetchData, 10000);
+    fetchData();
+  </script>
+</body>
+</html>
